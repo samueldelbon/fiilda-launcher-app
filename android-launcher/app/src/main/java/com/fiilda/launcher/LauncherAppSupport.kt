@@ -228,6 +228,7 @@ internal class LaunchableAppIconColorCache<Value> {
                 }
             }
         }
+        LaunchableAppCacheHolder.invalidate()
     }
 
     fun retainKeys(
@@ -250,6 +251,10 @@ internal class LaunchableAppIconColorCache<Value> {
         isCurrentLocked(query)
     }
 
+    fun invalidationGeneration(): Long = synchronized(this) {
+        invalidationGeneration
+    }
+
     private fun isCurrentLocked(query: LaunchableAppIconCacheQuery): Boolean =
         query.querySequence == latestQuerySequence &&
             query.invalidationGeneration == invalidationGeneration
@@ -262,6 +267,43 @@ internal data class LaunchableAppIconCacheLookup<Value>(
 
 internal val launchableAppIconColorCache =
     LaunchableAppIconColorCache<CachedLaunchableAppIconColors>()
+
+internal object LaunchableAppCacheHolder {
+    private var cachedApps: List<LaunchableApp>? = null
+    private var cachedProfiles: Set<UserHandle> = emptySet()
+    private var cachedInvalidationGen: Long = -1L
+
+    fun getCached(context: Context): List<LaunchableApp>? {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        val currentProfiles = runCatching { launcherApps?.profiles }.getOrDefault(emptyList()).toSet()
+        val currentGen = launchableAppIconColorCache.invalidationGeneration()
+
+        synchronized(this) {
+            if (cachedApps != null && cachedProfiles == currentProfiles && cachedInvalidationGen == currentGen) {
+                return cachedApps
+            }
+        }
+        return null
+    }
+
+    fun putCached(context: Context, apps: List<LaunchableApp>) {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        val currentProfiles = runCatching { launcherApps?.profiles }.getOrDefault(emptyList()).toSet()
+        val currentGen = launchableAppIconColorCache.invalidationGeneration()
+
+        synchronized(this) {
+            cachedApps = apps
+            cachedProfiles = currentProfiles
+            cachedInvalidationGen = currentGen
+        }
+    }
+
+    fun invalidate() {
+        synchronized(this) {
+            cachedApps = null
+        }
+    }
+}
 
 private val PreferredPackages = listOf(
     "com.android.dialer",
@@ -339,6 +381,8 @@ private fun iconTileColorForDrawable(
 }
 
 internal suspend fun queryLaunchableApps(context: Context): List<LaunchableApp> {
+    LaunchableAppCacheHolder.getCached(context)?.let { return it }
+
     val queryGeneration = launchableAppIconColorCache.beginQuery()
     val packageManager = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -452,6 +496,7 @@ internal suspend fun queryLaunchableApps(context: Context): List<LaunchableApp> 
     if (!launchableAppIconColorCache.retainKeys(activeCacheKeys, queryGeneration)) {
         throw CancellationException("Launcher app icon query was superseded")
     }
+    LaunchableAppCacheHolder.putCached(context, sortedApps)
     return sortedApps
 }
 

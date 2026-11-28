@@ -294,8 +294,6 @@ class MainActivity : ComponentActivity() {
         if (profiles != knownProfiles) {
             knownProfiles = profiles
             requestLauncherAppsRefresh(catalogChanged = true)
-        } else {
-            externalWidgetLifecycleRefresh.value++
         }
     }
 
