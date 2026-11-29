@@ -275,7 +275,7 @@ internal object LaunchableAppCacheHolder {
 
     fun getCached(context: Context): List<LaunchableApp>? {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
-        val currentProfiles = runCatching { launcherApps?.profiles }.getOrDefault(emptyList()).toSet()
+        val currentProfiles = runCatching { launcherApps?.profiles }.getOrNull()?.toSet().orEmpty()
         val currentGen = launchableAppIconColorCache.invalidationGeneration()
 
         synchronized(this) {
@@ -288,7 +288,7 @@ internal object LaunchableAppCacheHolder {
 
     fun putCached(context: Context, apps: List<LaunchableApp>) {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
-        val currentProfiles = runCatching { launcherApps?.profiles }.getOrDefault(emptyList()).toSet()
+        val currentProfiles = runCatching { launcherApps?.profiles }.getOrNull()?.toSet().orEmpty()
         val currentGen = launchableAppIconColorCache.invalidationGeneration()
 
         synchronized(this) {
