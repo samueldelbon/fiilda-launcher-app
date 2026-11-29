@@ -24,8 +24,8 @@ android {
         applicationId = "com.fiilda.launcher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 16
-        versionName = "03.1.0"
+        versionCode = 20
+        versionName = "1.0.20-mod"
     }
 
     signingConfigs {

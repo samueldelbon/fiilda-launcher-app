@@ -305,6 +305,22 @@ internal object LaunchableAppCacheHolder {
     }
 }
 
+private const val IconColorPreferencesName = "launcher_app_icon_colors"
+
+private fun getStoredIconColor(context: Context, componentKey: String, lastUpdateTime: Long): Int? {
+    val prefs = context.getSharedPreferences(IconColorPreferencesName, Context.MODE_PRIVATE)
+    val key = "$componentKey@$lastUpdateTime"
+    if (prefs.contains(key)) {
+        return prefs.getInt(key, 0)
+    }
+    return null
+}
+
+private fun storeIconColor(context: Context, componentKey: String, lastUpdateTime: Long, color: Int) {
+    val prefs = context.getSharedPreferences(IconColorPreferencesName, Context.MODE_PRIVATE)
+    prefs.edit().putInt("$componentKey@$lastUpdateTime", color).apply()
+}
+
 private val PreferredPackages = listOf(
     "com.android.dialer",
     "com.google.android.dialer",
@@ -439,11 +455,14 @@ internal suspend fun queryLaunchableApps(context: Context): List<LaunchableApp> 
                 cacheKey?.let { key ->
                     activeCacheKeys += key
                     launchableAppIconColorCache.getOrCompute(key, queryGeneration) {
-                        val tileColorArgb = iconTileColorForDrawable(
+                        val storedColor = getStoredIconColor(context, key.componentKey, key.packageLastUpdateTime)
+                        val tileColorArgb = storedColor ?: iconTileColorForDrawable(
                             icon = icon,
                             packageName = activityInfo.packageName,
                             className = activityInfo.name,
-                        )
+                        ).also { computed ->
+                            storeIconColor(context, key.componentKey, key.packageLastUpdateTime, computed)
+                        }
                         CachedLaunchableAppIconColors(
                             tileColorArgb = tileColorArgb,
                             tileContentColorArgb = accessibleTileForegroundArgb(tileColorArgb),
